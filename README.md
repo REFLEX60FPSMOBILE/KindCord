@@ -29,10 +29,13 @@ curl -fsSL https://raw.githubusercontent.com/REFLEX60FPSMOBILE/KindCord/main/ins
 
 L'installateur KindCord :
 
-- télécharge la dernière version publiée (`kindcord-<version>.tar.gz`) depuis
-  les releases GitHub ; s'il n'y a pas de version publiée pour la plateforme,
-  il compile depuis les sources (Rust requis : https://rustup.rs) ;
-- installe `kindcord` et `libkindcord_inject.so` dans `~/.local/opt/kindcord` ;
+- télécharge la dernière version publiée (`kindcord-<plateforme>.tar.gz`) et
+  sa somme de contrôle `.sha256` depuis les releases GitHub, vérifie la somme
+  avant d'extraire l'archive (un téléchargement altéré ou incomplet est
+  refusé) ; s'il n'y a pas de version publiée pour la plateforme, il compile
+  depuis les sources (Rust requis : https://rustup.rs) ;
+- installe `kindcord`, `libkindcord_inject.so` et le script `install.sh` dans
+  `~/.local/opt/kindcord` ;
 - crée la commande `~/.local/bin/kindcord` ;
 - ajoute l'icône et deux lanceurs au menu d'applications : **Discord Phoenix
   (KindCord)** et **Discord (KindCord)** ;
@@ -63,6 +66,11 @@ Après l'installation : lancez **Discord Phoenix (KindCord)** ou **Discord
 lancement, KindCord crée son autorité de certification locale dans
 `~/.config/kindcord/ca` et affiche l'adresse de l'interface web.
 
+Pour mettre à jour : `kindcord update` (ou `kindcord update --from-source`).
+La commande relance le script d'installation conservé dans
+`~/.local/opt/kindcord/share/install.sh` (ou le télécharge depuis la dernière
+release s'il est absent), avec la même vérification SHA-256.
+
 ### Compiler soi-même
 
 ```sh
@@ -74,20 +82,27 @@ cargo test --workspace
 cargo test -p kindcord-proxy --test e2e -- --ignored
 ```
 
-Prérequis : Rust stable récent (1.86 ou plus ; testé avec 1.100). Linux x86-64
-est compilé et testé ; le code Windows/macOS est prévu (chemins de détection,
-variables d'environnement) mais n'a pas été exécuté ici, et l'installateur
-Linux/macOS est fourni pour Linux (paquet Linux x86-64 publié par la CI).
+Prérequis : Rust stable récent (1.86 ou plus ; testé avec 1.100). La CI
+compile et teste Linux x86-64 et Linux ARM64 (`aarch64`) ; le code
+Windows/macOS est prévu (chemins de détection, variables d'environnement)
+mais n'a pas été exécuté ici, et l'installateur Linux/macOS est fourni pour
+Linux (paquets Linux x86-64 et Linux ARM64 publiés par la CI).
 
 ### Releases automatiques
 
-Le workflow GitHub Actions `.github/workflows/release.yml` lance les tests,
-compile et publie `kindcord-linux-x86_64.tar.gz` et `install.sh` :
+Le workflow GitHub Actions `.github/workflows/release.yml` lance les tests
+sur une matrice Linux x86-64 (`ubuntu-latest`) et Linux ARM64
+(`ubuntu-24.04-arm`), compile, puis publie pour chaque cible
+`kindcord-linux-<arch>.tar.gz` et sa somme `kindcord-linux-<arch>.tar.gz.sha256`,
+plus `install.sh` :
 
 - chaque push sur `main` (ou un lancement manuel du workflow) crée ou met à jour
   la release `devbuild` utilisée par `install.sh` ;
 - pousser un tag `v*` (par exemple `git tag v0.1.0 && git push origin v0.1.0`)
   crée la release versionnée correspondante.
+
+Pour vérifier un téléchargement à la main :
+`sha256sum -c kindcord-linux-x86_64.tar.gz.sha256`.
 
 ## Fonctionnement
 
@@ -120,8 +135,8 @@ kindcord-inject (LD_PRELOAD, Linux/X11) ── socket Unix ──► état de la
 | `crates/kindcord-plugins` | Plugins portés en Rust (mêmes noms et clés de réglages que Vencord) + `NoTrack` |
 | `crates/kindcord-proxy` | Proxy HTTPS local (bibliothèque `hudsucker` + `rustls`), CA locale, réécriture REST et Gateway, interface web locale (axum), pont socket clavier |
 | `crates/kindcord-inject` | Bibliothèque native optionnelle (`libkindcord_inject.so`, chargée par `LD_PRELOAD`) qui envoie l'état de Maj |
-| `crates/kindcord-cli` | Binaire `kindcord` : lancement de Discord, plugins, réglages, CA, interface web |
-| `install.sh` | Installateur : installation, mise à jour, état, désinstallation, lanceurs de menu |
+| `crates/kindcord-cli` | Binaire `kindcord` : lancement de Discord, plugins, réglages, CA, interface web, `kindcord update` |
+| `install.sh` | Installateur : installation, vérification SHA-256, mise à jour, état, désinstallation, lanceurs de menu |
 | `assets/kindcord.svg` | Icône KindCord |
 | `.github/workflows/release.yml` | Tests, compilation et publication des releases Linux |
 
@@ -258,6 +273,9 @@ kindcord run --target /chemin/vers/Discord --dry-run
 
 # Interface web seule
 kindcord web
+
+# Mettre à jour KindCord (télécharge la dernière release via install.sh)
+kindcord update
 ```
 
 Options globales : `--settings <fichier>`, `--data-dir <dossier>`,
@@ -326,19 +344,22 @@ Options globales : `--settings <fichier>`, `--data-dir <dossier>`,
   - appel réel `GET https://discord.com/api/v9/gateway` à travers le proxy avec
     la CA contrainte aux domaines Discord ;
   - `install.sh` : syntaxe POSIX, installation locale (`--local`) dans un HOME
-    temporaire, présence des fichiers, `--status`, `--uninstall`,
-    `--uninstall --purge`.
+    temporaire, installation depuis la release GitHub `devbuild` avec
+    vérification de la somme SHA-256 (y compris le refus d'une archive
+    altérée), `--status`, `--uninstall`, `--uninstall --purge` ;
+  - `kindcord update` : relance du script installé (`share/install.sh`) et
+    mise à jour depuis la release `devbuild`.
 - **Non testé ici** : le lancement réel de Discord Phoenix (l'environnement de
   développement n'a ni affichage ni bibliothèques X11 ; seul `--dry-run` a été
   vérifié avec le vrai binaire Phoenix) et Discord Electron (absent de la
   machine). L'envoi réel d'une touche Maj vers le socket par
   `libkindcord_inject.so` sous X11 n'a pas pu être exécuté (pas de serveur X
-  dans l'environnement). Le téléchargement depuis GitHub Releases par
-  `install.sh` dépend de la publication d'une release par le workflow
-  (aucune release n'existe encore au moment de la rédaction) ; en attendant,
-  l'installateur compile depuis les sources. Si Phoenix ignore
-  `--proxy-server`, les variables `HTTPS_PROXY` / `https_proxy` sont aussi
-  transmises.
+  dans l'environnement). Le paquet Linux ARM64 est compilé et testé par la CI
+  sur un runner ARM64, mais n'a pas été lancé ici (machine x86-64). Le
+  lancement réel de Discord Phoenix et Electron, la validation des lanceurs
+  `.desktop` et le pont clavier sous X11 restent à faire sur un poste Linux
+  réel avec affichage. Si Phoenix ignore `--proxy-server`, les variables
+  `HTTPS_PROXY` / `https_proxy` sont aussi transmises.
 - Les corps de requêtes API sont mis en mémoire pour être lus par les plugins
   (limite pratique : quelques dizaines de Mo par upload).
 - Le trafic des autres domaines (CDN, médias, voix) n'est pas déchiffré et

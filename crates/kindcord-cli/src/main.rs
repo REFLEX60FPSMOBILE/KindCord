@@ -64,6 +64,19 @@ enum Commande {
     Ca,
     /// Ouvrir l'interface web locale (plugins et historique) sans lancer Discord
     Web(WebArgs),
+    /// Mettre à jour KindCord en relançant le script d'installation
+    Update(UpdateArgs),
+}
+
+#[derive(clap::Args, Debug)]
+struct UpdateArgs {
+    /// Forcer la compilation depuis les sources (transmis à install.sh)
+    #[arg(long)]
+    from_source: bool,
+
+    /// Ne pas créer les lanceurs du menu d'applications (transmis à install.sh)
+    #[arg(long)]
+    no_desktop: bool,
 }
 
 #[derive(clap::Args, Debug)]
@@ -192,6 +205,7 @@ fn main() -> Result<()> {
                 .context("impossible de démarrer le runtime Tokio")?;
             runtime.block_on(web(cli.settings.clone(), cli.data_dir.clone(), args))
         }
+        Commande::Update(args) => update(args),
     }
 }
 
@@ -498,6 +512,94 @@ async fn web(
         .context("attente de Ctrl+C")?;
     println!("\nArrêt de l'interface web.");
     ui.shutdown().await;
+    Ok(())
+}
+
+fn install_script_url() -> String {
+    let repo = std::env::var("KINDCORD_REPO")
+        .ok()
+        .filter(|value| !value.is_empty())
+        .unwrap_or_else(|| "REFLEX60FPSMOBILE/KindCord".to_string());
+    match std::env::var("KINDCORD_VERSION")
+        .ok()
+        .filter(|value| !value.is_empty())
+    {
+        Some(version) => format!("https://github.com/{repo}/releases/download/{version}/install.sh"),
+        None => format!("https://github.com/{repo}/releases/latest/download/install.sh"),
+    }
+}
+
+/// Locate the installer script: `KINDCORD_INSTALL_SCRIPT`, the installed copy
+/// `<prefix>/share/install.sh`, a copy next to the executable, or the
+/// `install.sh` asset of the latest GitHub release (downloaded to a temp file).
+/// Returns the path and whether the file is temporary.
+fn find_install_script() -> Result<(PathBuf, bool)> {
+    if let Some(path) = std::env::var_os("KINDCORD_INSTALL_SCRIPT") {
+        let path = PathBuf::from(path);
+        if path.is_file() {
+            return Ok((path, false));
+        }
+        bail!(
+            "KINDCORD_INSTALL_SCRIPT pointe vers un fichier introuvable : {}",
+            path.display()
+        );
+    }
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(dir) = exe.parent() {
+            for candidate in [dir.join("install.sh"), dir.join("../share/install.sh")] {
+                if candidate.is_file() {
+                    return Ok((std::fs::canonicalize(&candidate).unwrap_or(candidate), false));
+                }
+            }
+        }
+    }
+    let url = install_script_url();
+    let target = std::env::temp_dir().join(format!("kindcord-install-{}.sh", std::process::id()));
+    let downloaded = ProcessCommand::new("curl")
+        .args(["-fsSL", &url, "-o"])
+        .arg(&target)
+        .status()
+        .map(|status| status.success())
+        .unwrap_or(false)
+        || ProcessCommand::new("wget")
+            .args(["-qO"])
+            .arg(&target)
+            .arg(&url)
+            .status()
+            .map(|status| status.success())
+            .unwrap_or(false);
+    if !downloaded || !target.is_file() {
+        let _ = std::fs::remove_file(&target);
+        bail!(
+            "script d'installation introuvable et téléchargement impossible ({url}).\n\
+             Réinstallez avec : curl -fsSL https://raw.githubusercontent.com/REFLEX60FPSMOBILE/KindCord/main/install.sh | sh"
+        );
+    }
+    Ok((target, true))
+}
+
+fn update(args: &UpdateArgs) -> Result<()> {
+    let (script, temporary) = find_install_script()?;
+    println!("Mise à jour de KindCord avec {}…", script.display());
+    let mut command = ProcessCommand::new("sh");
+    command.arg(&script);
+    if args.from_source {
+        command.arg("--from-source");
+    }
+    if args.no_desktop {
+        command.arg("--no-desktop");
+    }
+    let status = command
+        .status()
+        .with_context(|| format!("exécution de {}", script.display()));
+    if temporary {
+        let _ = std::fs::remove_file(&script);
+    }
+    let status = status?;
+    if !status.success() {
+        bail!("l'installateur s'est terminé avec un échec ({status}).");
+    }
+    println!("Mise à jour terminée.");
     Ok(())
 }
 

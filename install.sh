@@ -76,6 +76,32 @@ fetch() {
     fi
 }
 
+sha256_file() {
+    # sha256_file <file> : prints the hex digest, or nothing if no SHA-256 tool exists
+    if have sha256sum; then
+        sha256sum "$1" 2>/dev/null | awk '{print $1}'
+    elif have shasum; then
+        shasum -a 256 "$1" 2>/dev/null | awk '{print $1}'
+    elif have openssl; then
+        openssl dgst -sha256 "$1" 2>/dev/null | awk '{print $NF}'
+    fi
+}
+
+verify_sha256() {
+    # verify_sha256 <file> <sha256 file>
+    # Returns 0 if the file matches, 1 if the checksum is invalid or different,
+    # 2 if no SHA-256 tool is available.
+    awk 'NR == 1 {print $1}' "$2" 2>/dev/null > "$WORK_DIR/expected.sha256" || true
+    expected="$(tr 'A-F' 'a-f' < "$WORK_DIR/expected.sha256" 2>/dev/null || true)"
+    case "$expected" in
+        *[!0-9a-f]*) return 1 ;;
+    esac
+    [ ${#expected} -eq 64 ] || return 1
+    actual="$(sha256_file "$1")"
+    [ -n "$actual" ] || return 2
+    [ "$actual" = "$expected" ]
+}
+
 detect_target() {
     TARGET=""
     case "$OS_NAME" in
@@ -150,6 +176,9 @@ build_from_source() {
     if [ -f "$src/assets/kindcord.svg" ]; then
         cp "$src/assets/kindcord.svg" "$STAGE/share/kindcord.svg"
     fi
+    if [ -f "$src/install.sh" ]; then
+        cp "$src/install.sh" "$STAGE/share/install.sh"
+    fi
 }
 
 prepare_source_and_build() {
@@ -183,6 +212,17 @@ prepare_stage() {
         url="$base/kindcord-$TARGET.tar.gz"
         log "Téléchargement de $url"
         if fetch "$url" "$WORK_DIR/archive.tar.gz" 2>/dev/null; then
+            if ! fetch "$url.sha256" "$WORK_DIR/archive.tar.gz.sha256" 2>/dev/null; then
+                fail "somme de contrôle introuvable ($url.sha256) ; téléchargement non vérifié, abandon."
+            fi
+            check=0
+            verify_sha256 "$WORK_DIR/archive.tar.gz" "$WORK_DIR/archive.tar.gz.sha256" || check=$?
+            if [ "$check" = 2 ]; then
+                fail "aucun outil SHA-256 (sha256sum, shasum ou openssl) ; vérification impossible, abandon."
+            elif [ "$check" != 0 ]; then
+                fail "somme de contrôle SHA-256 incorrecte pour kindcord-$TARGET.tar.gz ; archive refusée."
+            fi
+            log "Somme de contrôle SHA-256 vérifiée."
             mkdir -p "$WORK_DIR/extract"
             if tar -xzf "$WORK_DIR/archive.tar.gz" -C "$WORK_DIR/extract" \
                 && [ -f "$WORK_DIR/extract/bin/kindcord" ] \
@@ -236,6 +276,13 @@ install_payload() {
         cp "$STAGE/share/kindcord.svg" "$INSTALL_DIR/share/kindcord.svg"
         mkdir -p "$ICON_DIR"
         cp "$STAGE/share/kindcord.svg" "$ICON_DIR/kindcord.svg"
+    fi
+
+    # Keep the installer so `kindcord update` can run it later.
+    if [ -f "$STAGE/share/install.sh" ]; then
+        cp "$STAGE/share/install.sh" "$INSTALL_DIR/share/.install.sh.new"
+        chmod 755 "$INSTALL_DIR/share/.install.sh.new"
+        mv -f "$INSTALL_DIR/share/.install.sh.new" "$INSTALL_DIR/share/install.sh"
     fi
 
     mkdir -p "$BIN_DIR"
