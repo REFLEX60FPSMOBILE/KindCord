@@ -1,0 +1,59 @@
+name: Release
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Test
+        run: cargo test --workspace
+
+      - name: Build
+        run: cargo build --release
+
+      - name: Package
+        run: |
+          set -eu
+          mkdir -p package/bin package/lib package/share
+          cp target/release/kindcord package/bin/kindcord
+          cp target/release/libkindcord_inject.so package/lib/libkindcord_inject.so
+          cp assets/kindcord.svg package/share/kindcord.svg
+          cp install.sh package/share/install.sh
+          cp LICENSE README.md package/
+          tar -czf kindcord-linux-x86_64.tar.gz -C package .
+          ls -lh kindcord-linux-x86_64.tar.gz
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -eu
+          if [ "${GITHUB_REF_TYPE:-}" = "tag" ]; then
+            TAG="$GITHUB_REF_NAME"
+            TITLE="KindCord $TAG"
+            NOTES="KindCord $TAG : Vencord réécrit en Rust, compatible avec Discord Phoenix et Discord Electron."
+          else
+            TAG="devbuild"
+            TITLE="KindCord (devbuild)"
+            NOTES="Dernière compilation automatique de KindCord (branche main). Utilisée par install.sh."
+          fi
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --title "$TITLE" --notes "$NOTES"
+          fi
+          gh release upload "$TAG" kindcord-linux-x86_64.tar.gz install.sh --clobber
