@@ -1,0 +1,35 @@
+[workspace]
+members = [
+    "crates/kindcord-core",
+    "crates/kindcord-plugins",
+    "crates/kindcord-proxy",
+    "crates/kindcord-inject",
+    "crates/kindcord-cli",
+]
+resolver = "2"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-or-later"
+authors = ["KindCord contributors", "Vencord contributors (original TypeScript plugins)"]
+
+[workspace.dependencies]
+anyhow = "1"
+base64 = "0.22"
+clap = { version = "4", features = ["derive"] }
+fancy-regex = "0.14"
+hudsucker = "0.25"
+rcgen = { version = "0.14", default-features = false, features = ["pem", "ring", "x509-parser"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+sha2 = "0.10"
+thiserror = "2"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "signal", "sync", "time"] }
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+url = "2"
+x509-parser = "0.18"
+
+[profile.release]
+strip = true
+lto = "thin"

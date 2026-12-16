@@ -1,0 +1,12 @@
+[package]
+name = "kindcord-inject"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Optional native keyboard bridge (LD_PRELOAD) for KindCord on Linux"
+
+[lib]
+name = "kindcord_inject"
+crate-type = ["cdylib"]
+path = "src/lib.rs"

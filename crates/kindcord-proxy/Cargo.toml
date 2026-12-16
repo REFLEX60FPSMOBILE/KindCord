@@ -1,0 +1,30 @@
+[package]
+name = "kindcord-proxy"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Local HTTPS gateway proxy and web interface that run KindCord plugins for Discord Phoenix and Electron"
+
+[dependencies]
+axum = "0.8"
+base64.workspace = true
+http-body-util = "0.1"
+hudsucker.workspace = true
+hyper-rustls = { version = "0.27", default-features = false, features = ["http1", "logging", "tls12", "webpki-tokio"] }
+hyper-util = { version = "0.1", features = ["client-legacy", "http1", "tokio"] }
+kindcord-core = { path = "../kindcord-core" }
+rcgen.workspace = true
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+webpki-roots = "1"
+x509-parser.workspace = true
+
+[dev-dependencies]
+kindcord-plugins = { path = "../kindcord-plugins" }
+sha1 = "0.10"
+tokio-rustls = { version = "0.26", default-features = false, features = ["logging", "tls12"] }

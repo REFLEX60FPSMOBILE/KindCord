@@ -1,0 +1,466 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KindCord</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #111318;
+    --panel: #181b22;
+    --panel-2: #1e222b;
+    --border: #2a2f3a;
+    --text: #e6e8ee;
+    --muted: #9aa3b2;
+    --accent: #5865f2;
+    --green: #3ba55d;
+    --red: #ed4245;
+    --amber: #faa61a;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font-size: 15px;
+    line-height: 1.45;
+  }
+  header {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 22px 20px 6px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  h1 { margin: 0; font-size: 1.45rem; letter-spacing: -0.01em; }
+  h2 { margin: 0; font-size: 1.1rem; }
+  h3 { margin: 0; font-size: 1rem; }
+  .subtitle { margin: 2px 0 0; color: var(--muted); font-size: 0.88rem; }
+  .pills { display: flex; flex-wrap: wrap; gap: 8px; }
+  .pill {
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    font-size: 0.8rem;
+  }
+  .pill.on { color: #b8f3c6; border-color: rgba(59, 165, 93, 0.5); background: rgba(59, 165, 93, 0.12); }
+  main {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 14px 20px 48px;
+    display: grid;
+    gap: 18px;
+  }
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 18px 20px;
+  }
+  .panel-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px 16px;
+    margin-bottom: 14px;
+  }
+  .hint { color: var(--muted); font-size: 0.82rem; }
+  .plugin-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(255px, 1fr));
+    gap: 12px;
+  }
+  .plugin {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+  .plugin.active { border-color: rgba(59, 165, 93, 0.55); }
+  .plugin-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .plugin-title { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
+  .plugin-title h3 { overflow-wrap: anywhere; }
+  .plugin-desc { margin: 0; color: #c9cfdb; font-size: 0.88rem; }
+  .plugin-meta { margin: 0; color: var(--muted); font-size: 0.78rem; }
+  .switch { position: relative; display: inline-block; width: 40px; height: 22px; flex: none; }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .slider {
+    position: absolute; inset: 0;
+    background: #3a4050;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: background 0.15s ease;
+  }
+  .slider::before {
+    content: "";
+    position: absolute;
+    width: 16px; height: 16px;
+    left: 3px; top: 3px;
+    border-radius: 50%;
+    background: #fff;
+    transition: transform 0.15s ease;
+  }
+  .switch input:checked + .slider { background: var(--green); }
+  .switch input:checked + .slider::before { transform: translateX(18px); }
+  .switch input:disabled + .slider { opacity: 0.55; cursor: wait; }
+  .switch input:focus-visible + .slider { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 0.74rem;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .badge.delete { background: rgba(237, 66, 69, 0.16); color: #ff9aa0; }
+  .badge.edit { background: rgba(250, 166, 26, 0.16); color: #ffd28a; }
+  .badge.danger { background: rgba(237, 66, 69, 0.2); color: #ff9aa0; }
+  .toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+  .toolbar input[type="search"] {
+    flex: 1 1 240px;
+    min-width: 180px;
+  }
+  input, select, button {
+    font: inherit;
+    color: var(--text);
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 11px;
+  }
+  input:focus, select:focus, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  button { cursor: pointer; }
+  button:hover { border-color: #3d455a; }
+  #messages-summary { margin-bottom: 10px; min-height: 1.2em; }
+  #messages { display: grid; gap: 10px; }
+  .empty { color: var(--muted); margin: 6px 0; }
+  .message {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--red);
+    border-radius: 8px;
+    padding: 10px 13px;
+    display: grid;
+    gap: 8px;
+  }
+  .message.edit { border-left-color: var(--amber); }
+  .message-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 0.85rem; }
+  .message-head .author { font-weight: 600; }
+  .message-head .mono, .mono { color: var(--muted); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.78rem; }
+  .message-head .time { color: var(--muted); margin-left: auto; font-size: 0.78rem; }
+  .content { white-space: pre-wrap; overflow-wrap: anywhere; margin-top: 3px; }
+  .block, .history-row { border-top: 1px dashed var(--border); padding-top: 7px; }
+  .block-label { color: var(--muted); font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.04em; }
+  .block.before .content { color: #ffb3b7; }
+  .block.after .content { color: #b8f3c6; }
+  .attachments { display: flex; flex-wrap: wrap; gap: 6px; }
+  .attachment { color: var(--muted); font-size: 0.8rem; background: rgba(255, 255, 255, 0.04); border-radius: 6px; padding: 2px 8px; }
+  details.history { border-top: 1px dashed var(--border); padding-top: 7px; }
+  details.history summary { cursor: pointer; color: var(--muted); font-size: 0.82rem; }
+  .history-row { border-top: none; margin-top: 7px; }
+  .message-foot a { color: #9fb4ff; font-size: 0.82rem; text-decoration: none; }
+  .message-foot a:hover { text-decoration: underline; }
+  .toast {
+    position: fixed;
+    left: 50%;
+    bottom: 22px;
+    transform: translate(-50%, 14px);
+    max-width: min(560px, calc(100vw - 32px));
+    background: #232833;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 16px;
+    font-size: 0.88rem;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.18s ease, transform 0.18s ease;
+    z-index: 10;
+  }
+  .toast.visible { opacity: 1; transform: translate(-50%, 0); }
+  .toast.error { border-color: rgba(237, 66, 69, 0.7); color: #ffc2c6; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>KindCord</h1>
+    <p class="subtitle">Interface locale : plugins et historique MessageLogger</p>
+  </div>
+  <div id="status-pills" class="pills"></div>
+</header>
+<main>
+  <section class="panel" aria-labelledby="plugins-title">
+    <div class="panel-head">
+      <h2 id="plugins-title">Plugins</h2>
+      <span class="hint">Un changement s'applique tout de suite et s'enregistre dans settings.json.</span>
+    </div>
+    <div id="plugins" class="plugin-grid"></div>
+  </section>
+  <section class="panel" aria-labelledby="messages-title">
+    <div class="panel-head">
+      <h2 id="messages-title">MessageLogger</h2>
+      <span class="hint" id="log-path"></span>
+    </div>
+    <div class="toolbar">
+      <input id="search" type="search" placeholder="Rechercher : contenu, auteur, identifiant…" autocomplete="off" aria-label="Rechercher dans l'historique">
+      <select id="type-filter" aria-label="Type d'entrée">
+        <option value="">Tous</option>
+        <option value="delete">Suppressions</option>
+        <option value="edit">Modifications</option>
+      </select>
+      <button id="refresh" type="button">Actualiser</button>
+    </div>
+    <div id="messages-summary" class="hint"></div>
+    <div id="messages"></div>
+  </section>
+</main>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<script>
+(function () {
+  "use strict";
+
+  const state = {
+    plugins: [],
+    query: "",
+    type: "",
+    messageTimer: null,
+    toastTimer: null
+  };
+
+  async function api(path, options) {
+    const response = await fetch(path, options);
+    let data = null;
+    try { data = await response.json(); } catch (_) { /* not JSON */ }
+    if (!response.ok) {
+      throw new Error((data && data.error) || "Erreur HTTP " + response.status);
+    }
+    return data;
+  }
+
+  function el(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined && text !== null) node.textContent = text;
+    return node;
+  }
+
+  function showToast(message, isError) {
+    const toast = document.getElementById("toast");
+    toast.textContent = message;
+    toast.className = "toast visible" + (isError ? " error" : "");
+    clearTimeout(state.toastTimer);
+    state.toastTimer = setTimeout(function () { toast.className = "toast"; }, 4500);
+  }
+
+  async function loadStatus() {
+    try {
+      const status = await api("/api/status");
+      const pills = document.getElementById("status-pills");
+      pills.replaceChildren();
+      pills.append(el("span", "pill", "v" + status.version));
+      const active = status.activePlugins || [];
+      pills.append(el("span", "pill" + (active.length ? " on" : ""),
+        active.length ? active.length + " plugin(s) actif(s)" : "aucun plugin actif"));
+      document.getElementById("log-path").textContent =
+        status.messageLog ? "Fichier : " + status.messageLog : "";
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  }
+
+  async function loadPlugins() {
+    try {
+      const data = await api("/api/plugins");
+      state.plugins = data.plugins || [];
+      renderPlugins();
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  }
+
+  function renderPlugins() {
+    const container = document.getElementById("plugins");
+    container.replaceChildren();
+    for (const plugin of state.plugins) {
+      const card = el("article", "plugin" + (plugin.active ? " active" : ""));
+      const top = el("div", "plugin-top");
+      const titleWrap = el("div", "plugin-title");
+      titleWrap.append(el("h3", null, plugin.name));
+      if (plugin.disabledByPanic) titleWrap.append(el("span", "badge danger", "désactivé après erreur"));
+      top.append(titleWrap);
+
+      const label = el("label", "switch");
+      const input = document.createElement("input");
+      input.type = "checkbox";
+      input.checked = !!plugin.enabled;
+      input.setAttribute("aria-label", "Activer " + plugin.name);
+      input.addEventListener("change", function () {
+        togglePlugin(plugin.name, input.checked, input);
+      });
+      label.append(input, el("span", "slider"));
+      top.append(label);
+      card.append(top);
+
+      card.append(el("p", "plugin-desc", plugin.description || ""));
+      const meta = [];
+      if (plugin.authors && plugin.authors.length) meta.push(plugin.authors.join(", "));
+      if (plugin.tags && plugin.tags.length) meta.push(plugin.tags.join(" · "));
+      if (meta.length) card.append(el("p", "plugin-meta", meta.join(" — ")));
+      container.append(card);
+    }
+  }
+
+  async function togglePlugin(name, enabled, input) {
+    input.disabled = true;
+    try {
+      const data = await api("/api/plugins/" + encodeURIComponent(name), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ enabled: enabled })
+      });
+      const updated = data.plugin;
+      const index = state.plugins.findIndex(function (item) { return item.name === name; });
+      if (index >= 0 && updated) state.plugins[index] = updated;
+      renderPlugins();
+      if (updated && updated.warning) showToast(updated.warning, true);
+      else showToast(name + (updated && updated.active ? " activé." : " désactivé."), false);
+      loadStatus();
+    } catch (err) {
+      input.checked = !enabled;
+      input.disabled = false;
+      showToast(err.message, true);
+    }
+  }
+
+  function formatDate(value) {
+    if (value === null || value === undefined || value === "") return "";
+    const numeric = typeof value === "number" || /^\d+$/.test(String(value));
+    const date = numeric ? new Date(Number(value)) : new Date(String(value));
+    if (Number.isNaN(date.getTime())) return "";
+    return date.toLocaleString("fr-FR", { dateStyle: "medium", timeStyle: "medium" });
+  }
+
+  async function loadMessages() {
+    const params = new URLSearchParams();
+    params.set("limit", "200");
+    if (state.query) params.set("q", state.query);
+    if (state.type) params.set("type", state.type);
+    try {
+      const data = await api("/api/messages?" + params.toString());
+      const entries = data.entries || [];
+      const total = data.total || 0;
+      document.getElementById("messages-summary").textContent =
+        entries.length + " entrée(s) affichée(s) sur " + total + " correspondante(s).";
+      renderMessages(entries);
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  }
+
+  function renderMessages(entries) {
+    const container = document.getElementById("messages");
+    container.replaceChildren();
+    if (!entries.length) {
+      container.append(el("p", "empty", "Aucun message supprimé ou modifié à afficher."));
+      return;
+    }
+    for (const entry of entries) {
+      const isEdit = entry.type === "edit";
+      const message = entry.message || {};
+      const card = el("article", "message " + (isEdit ? "edit" : "delete"));
+
+      const head = el("div", "message-head");
+      head.append(el("span", "badge " + (isEdit ? "edit" : "delete"), isEdit ? "Modifié" : "Supprimé"));
+      const author = message.author_name || message.author_id || "";
+      if (author) head.append(el("span", "author", author));
+      if (entry.id) head.append(el("span", "mono", "#" + entry.id));
+      const channelId = entry.channel_id || message.channel_id || "";
+      if (channelId) head.append(el("span", "mono", "salon " + channelId));
+      const time = formatDate(entry.at);
+      if (time) head.append(el("span", "time", time));
+      card.append(head);
+
+      if (isEdit) {
+        const before = el("div", "block before");
+        before.append(el("span", "block-label", "Avant"));
+        before.append(el("div", "content", entry.previous_content || "(vide)"));
+        const after = el("div", "block after");
+        after.append(el("span", "block-label", "Après"));
+        after.append(el("div", "content", entry.new_content || "(vide)"));
+        card.append(before, after);
+      } else {
+        card.append(el("div", "content", message.content || "(sans texte)"));
+
+        const attachments = Array.isArray(message.attachments) ? message.attachments : [];
+        if (attachments.length) {
+          const list = el("div", "attachments");
+          for (const attachment of attachments) {
+            list.append(el("span", "attachment", "pièce jointe : " + (attachment.filename || "fichier")));
+          }
+          card.append(list);
+        }
+
+        const history = Array.isArray(message.edit_history) ? message.edit_history : [];
+        if (history.length) {
+          const details = el("details", "history");
+          details.append(el("summary", null, "Historique des modifications (" + history.length + ")"));
+          for (const edit of history) {
+            const row = el("div", "history-row");
+            const label = formatDate(edit.timestamp) || "version précédente";
+            row.append(el("span", "block-label", label));
+            row.append(el("div", "content", edit.content || "(vide)"));
+            details.append(row);
+          }
+          card.append(details);
+        }
+
+        if (channelId && entry.id) {
+          const where = message.guild_id || "@me";
+          const foot = el("div", "message-foot");
+          const link = document.createElement("a");
+          link.href = "https://discord.com/channels/" + encodeURIComponent(where) + "/" +
+            encodeURIComponent(channelId) + "/" + encodeURIComponent(entry.id);
+          link.target = "_blank";
+          link.rel = "noreferrer noopener";
+          link.textContent = "Ouvrir dans Discord";
+          foot.append(link);
+          card.append(foot);
+        }
+      }
+      container.append(card);
+    }
+  }
+
+  document.getElementById("search").addEventListener("input", function (event) {
+    state.query = event.target.value.trim();
+    clearTimeout(state.messageTimer);
+    state.messageTimer = setTimeout(loadMessages, 250);
+  });
+  document.getElementById("type-filter").addEventListener("change", function (event) {
+    state.type = event.target.value;
+    loadMessages();
+  });
+  document.getElementById("refresh").addEventListener("click", function () {
+    loadStatus();
+    loadPlugins();
+    loadMessages();
+  });
+
+  loadStatus();
+  loadPlugins();
+  loadMessages();
+})();
+</script>
+</body>
+</html>

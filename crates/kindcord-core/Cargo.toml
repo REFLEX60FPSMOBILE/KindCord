@@ -1,0 +1,12 @@
+[package]
+name = "kindcord-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "KindCord plugin runtime, events and Vencord-compatible settings"
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true

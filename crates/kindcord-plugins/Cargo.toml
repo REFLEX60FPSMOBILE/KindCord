@@ -1,0 +1,17 @@
+[package]
+name = "kindcord-plugins"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Vencord plugins ported to Rust for KindCord (Discord Phoenix and Electron)"
+
+[dependencies]
+fancy-regex.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+url.workspace = true
+kindcord-core = { path = "../kindcord-core" }
+
+[dev-dependencies]
+serde_json.workspace = true
