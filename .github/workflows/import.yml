@@ -6,7 +6,6 @@ on:
 
 permissions:
   contents: write
-  actions: write
 
 jobs:
   import:
@@ -19,7 +18,7 @@ jobs:
           set -eu
           curl -fsSL --retry 3 "https://tmpfiles.org/dl/1797437897.655cd105a60a444f/wSAf2wIYGZ0N/kindcord-src.tar.gz" -o /tmp/kindcord-src.tar.gz
           tar -xzf /tmp/kindcord-src.tar.gz -C .
-          rm -f .github/workflows/import.yml
+          rm -f .github/workflows/release.yml
           ls -la
           ls -la crates
 
@@ -31,11 +30,3 @@ jobs:
           git add -A
           git commit -m "Import KindCord source (Rust rewrite of Vencord for Discord Phoenix and Electron)"
           git push
-
-      - name: Trigger release build
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -eu
-          sleep 5
-          gh workflow run release.yml --ref main
